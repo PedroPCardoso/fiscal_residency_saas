@@ -1,0 +1,102 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  # Nginx Web Server
+  nginx:
+    image: nginx:alpine
+    container_name: fiscal_residency_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - php
+      - frontend
+    networks:
+      - fiscal_residency_network
+
+  # PHP-FPM Service
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: fiscal_residency_php
+    volumes:
+      - ./:/var/www/html
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=fiscal_residency
+      - DB_USERNAME=fiscal_user
+      - DB_PASSWORD=fiscal_password
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - fiscal_residency_network
+
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: fiscal_residency_mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_DATABASE: fiscal_residency
+      MYSQL_USER: fiscal_user
+      MYSQL_PASSWORD: fiscal_password
+      MYSQL_ROOT_PASSWORD: root_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - fiscal_residency_network
+
+  # Redis Cache
+  redis:
+    image: redis:alpine
+    container_name: fiscal_residency_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - fiscal_residency_network
+
+  # Vue.js Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend/Dockerfile
+    container_name: fiscal_residency_frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_BASE_URL=http://localhost/api
+    networks:
+      - fiscal_residency_network
+
+  # Mailhog (Email Testing)
+  mailhog:
+    image: mailhog/mailhog
+    container_name: fiscal_residency_mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - fiscal_residency_network
+
+networks:
+  fiscal_residency_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
